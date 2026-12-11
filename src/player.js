@@ -131,7 +131,7 @@ export function mountPlayer(root, playback, options = {}) {
       <button data-play="next" title="下一步（→）">→</button>
       <label>跳页 <input class="play-jump" type="number" min="1" max="${deck.slides.length}" aria-label="跳至页码"></label>
       <button data-play="black">黑屏</button><button data-play="reduce">低性能</button>
-      <button data-play="presenter">演讲者</button><button data-play="audience">观众窗</button>
+      <button data-play="presenter">演讲者</button><button data-play="audience">观众窗</button><button data-play="print">打印讲义</button>
       <button data-play="fullscreen">全屏</button><button data-play="exit">${options.finish ? '结束放映' : '退出全屏'}</button>
     </nav></div>`
   const frame = root.querySelector('.play-frame')
@@ -242,6 +242,19 @@ export function mountPlayer(root, playback, options = {}) {
     if (action === 'reduce') { reduced = !reduced; show() }
     if (action === 'presenter') { presenter = !presenter; show() }
     if (action === 'fullscreen') root.requestFullscreen?.().catch(() => {})
+    if (action === 'print') {
+      const handout = document.createElement('section')
+      handout.className = 'handout'
+      const slides = deck.slides.map(slide => `<div class="handout-page">${slideMarkup(slide, playback.assets, theme)}</div>`)
+      handout.innerHTML = slides.join('')
+      document.body.append(handout)
+      document.body.classList.add('printing')
+      window.addEventListener('afterprint',()=>{
+        document.body.classList.remove('printing')
+        handout.remove()
+      },{once:true})
+      window.print()
+    }
     if (action === 'exit') {
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
       if (options.finish) {
@@ -309,4 +322,7 @@ export const playerCss = `
 .cue-now{animation:cue-fade var(--cue-duration) var(--cue-delay) both}.cue-now[data-effect=slide]{animation-name:cue-slide}.cue-now[data-effect=scale]{animation-name:cue-scale}
 .reduced .cue-now{animation:none}@keyframes cue-fade{from{opacity:0}to{opacity:1}}@keyframes cue-slide{from{opacity:0;transform:translateY(25px)}to{opacity:1;transform:none}}@keyframes cue-scale{from{opacity:0;transform:scale(.93)}to{opacity:1;transform:none}}
 @media(max-width:680px){.presenting{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto}.presenter{max-height:24vh}}
+.handout{display:none}
+@page rm-handout{size:10in 5.625in;margin:0}
+@media print{body.printing{margin:0;padding:0;background:white}body.printing>:not(.handout){display:none!important}.handout{display:block}.handout-page{page:rm-handout;break-inside:avoid;break-after:page;width:960px;height:540px;overflow:hidden;print-color-adjust:exact}.handout-page:last-child{break-after:auto}.handout-page .slide-object video{visibility:hidden}}
 `

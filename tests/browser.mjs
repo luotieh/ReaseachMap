@@ -172,7 +172,14 @@ try {
   assert.equal(await evaluate('document.querySelectorAll(".unrevealed").length'),0)
   await click('[data-play=prev]')
   assert.equal(await evaluate('document.querySelectorAll(".unrevealed").length'),1)
-  console.log('Chromium smoke test passed: graph, timeline, editor, history, persistence, and offline HTML.')
+  await evaluate('window.print=()=>{}')
+  await click('[data-play=print]')
+  assert.equal(await evaluate('document.querySelectorAll(".handout-page").length'),6)
+  const pdf=await send('Page.printToPDF',{preferCSSPageSize:true,printBackground:true})
+  const pdfBytes=Buffer.from(pdf.data,'base64').toString('latin1')
+  assert.match(pdfBytes,/^%PDF/)
+  assert.equal((pdfBytes.match(/\/Type \/Page\b/g)||[]).length,6)
+  console.log('Chromium smoke test passed: graph, timeline, import, editor, history, persistence, offline HTML, and six-page PDF.')
 } finally {
   chrome.kill()
 }
