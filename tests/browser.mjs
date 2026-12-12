@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { spawn, execFileSync } from 'node:child_process'
 import { once } from 'node:events'
 import { access, mkdtemp, readFile, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 
@@ -179,7 +179,18 @@ try {
   const pdfBytes=Buffer.from(pdf.data,'base64').toString('latin1')
   assert.match(pdfBytes,/^%PDF/)
   assert.equal((pdfBytes.match(/\/Type \/Page\b/g)||[]).length,6)
-  console.log('Chromium smoke test passed: graph, timeline, import, editor, history, persistence, offline HTML, and six-page PDF.')
+  await send('Page.navigate',{url:pathToFileURL(resolve('dist/ResearchMap.html')).href})
+  await visible('.graph-node')
+  assert.equal(await evaluate('document.querySelectorAll(".graph-node").length'),8)
+  await click('[data-action=new-item]')
+  await set('[data-form=item] input[name=title]','便携版保存验证')
+  await submit('item')
+  await until(()=>evaluate('document.querySelector("#save-status")?.textContent.includes("本机已保存")'),'portable save')
+  await send('Page.reload')
+  await visible('.graph-node')
+  assert.equal(await evaluate('document.querySelectorAll(".graph-node").length'),9)
+  assert.equal(await evaluate('Array.from(document.querySelectorAll(".graph-node")).some(el=>el.textContent.includes("便携版保存验证"))'),true)
+  console.log('Chromium smoke test passed: app, import, editor, history, offline playback, PDF, and direct file launch with persistence after reload.')
 } finally {
   chrome.kill()
 }

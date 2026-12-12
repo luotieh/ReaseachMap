@@ -22,6 +22,36 @@ for (const file of files) {
   await emit('src/' + file.replace(/\.ts$/, '.js'), js.replace(/(from\s+['"]\.\/[^'"]+)\.ts(['"])/g, '$1.js$2'))
 }
 
+// Resolve the app's static module imports to local, in-memory URLs so Chrome
+// can open the portable build directly from disk without an HTTP server.
+const portableModules = Object.fromEntries([...emitted]
+  .filter(([path]) => path.endsWith('.js'))
+  .map(([path, content]) => [path.slice('/src/'.length), content.toString('utf8')]))
+const portableSource = JSON.stringify(portableModules).replace(/</g, '\\u003c')
+const portableCss = emitted.get('/src/style.css').toString('utf8')
+const portableBootstrap = `<script type="module">
+const sources = ${portableSource};
+const urls = new Map();
+function moduleUrl(name) {
+  if (urls.has(name)) return urls.get(name);
+  if (!Object.hasOwn(sources, name)) throw new Error('缺少模块：' + name);
+  const source = sources[name].replace(/(from\\s+['"])\\.\\/([a-z.]+\\.js)(['"])/g,
+    (_, before, dependency, after) => before + moduleUrl(dependency) + after);
+  const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+  urls.set(name, url);
+  return url;
+}
+try {
+  await import(moduleUrl('app.js'));
+} catch (error) {
+  document.getElementById('root').textContent = 'ResearchMap 加载失败：' + error.message;
+}
+</script>`
+const portable = emitted.get('/index.html').toString('utf8')
+  .replace('<link rel="stylesheet" href="./src/style.css">', () => '<style>' + portableCss + '</style>')
+  .replace('<script type="module" src="./src/app.js"></script>', () => portableBootstrap)
+await emit('ResearchMap.html', portable)
+
 if (process.argv.includes('--serve')) {
   const port = Number(process.env.RESEARCHMAP_PORT || 4173)
   const types = { html: 'text/html', js: 'text/javascript', css: 'text/css' }
