@@ -52,6 +52,12 @@ const portable = emitted.get('/index.html').toString('utf8')
   .replace('<script type="module" src="./src/app.js"></script>', () => portableBootstrap)
 await emit('ResearchMap.html', portable)
 
+const { demoWorkspace } = await import('../dist/src/demo.js')
+const { freeze, publicPlayback, themes } = await import('../dist/src/model.js')
+const { standaloneHtml } = await import('../dist/src/player.js')
+const sample = demoWorkspace()
+await emit('ResearchMap-Motion.html', standaloneHtml(publicPlayback(freeze(sample.drafts[0],sample.assets)),themes))
+
 if (process.argv.includes('--serve')) {
   const port = Number(process.env.RESEARCHMAP_PORT || 4173)
   const types = { html: 'text/html', js: 'text/javascript', css: 'text/css' }

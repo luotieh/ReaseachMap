@@ -36,10 +36,10 @@ export type Element = {
   size: number; color: string; fill: string; bold: boolean; italic: boolean; align: 'left' | 'center' | 'right'
   asset?: string; rows?: string[][]; values?: ChartRow[]; chart?: 'line' | 'bar'
   item?: string; subtitle?: string; source?: string; map?: MapCard; focus?: string[]; group?: string; role?: 'title' | 'subtitle' | 'body'
-  step: number; effect: 'fade' | 'slide' | 'scale'; duration: number; delay: number
+  step: number; effect: 'fade' | 'slide' | 'scale' | 'wipe' | 'draw'; duration: number; delay: number
   trigger: 'click' | 'with' | 'after'
 }
-export type Slide = { id: string; name: string; notes: string; seconds: number; elements: Element[]; transition: 'fade' | 'morph' | 'none' }
+export type Slide = { id: string; name: string; notes: string; seconds: number; elements: Element[]; transition: 'fade' | 'morph' | 'depth' | 'none' }
 export type Deck = { id: string; project: string; title: string; theme: Theme; slides: Slide[] }
 export type Playback = { deck: Deck; assets: Record<string, Asset>; created: string; renderer: number }
 export type Session = {

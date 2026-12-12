@@ -82,14 +82,14 @@ export function slideMarkup(slide, assets, theme, editing = false, selected = []
       }).join('')
       const marks = object.chart === 'bar'
         ? points.map(point => `<rect x="${point.x - Math.min(25,160/rows.length)}" y="${Math.min(point.y,baseline)}" width="${Math.min(50,320/rows.length)}" height="${Math.abs(point.y-baseline)}" rx="4" fill="currentColor"/>`).join('')
-        : `<polyline points="${points.map(point => `${point.x},${point.y}`).join(' ')}" stroke="currentColor" stroke-width="4" fill="none"/>${points.map(point => `<circle cx="${point.x}" cy="${point.y}" r="5" fill="currentColor"/>`).join('')}`
-      content = `<svg class="slide-chart" viewBox="0 0 600 290" aria-label="数据图">${guides}${marks}${points.map(point => `<text x="${point.x}" y="281" text-anchor="middle">${esc(point.label.slice(0,22))}</text>`).join('')}</svg>`
+        : `<polyline pathLength="1" points="${points.map(point => `${point.x},${point.y}`).join(' ')}" stroke="currentColor" stroke-width="4" fill="none"/>${points.map(point => `<circle cx="${point.x}" cy="${point.y}" r="5" fill="currentColor"/>`).join('')}`
+      content = `<svg class="slide-chart" viewBox="0 0 600 290" aria-label="数据图">${guides}<g class="chart-marks">${marks}</g>${points.map(point => `<text x="${point.x}" y="281" text-anchor="middle">${esc(point.label.slice(0,22))}</text>`).join('')}</svg>`
     }
     if (object.kind === 'map') {
       const map = object.map || { nodes: [], edges: [] }
       const stages = Array.isArray(object.focus) ? object.focus : []
       const nodes = new Map(map.nodes.map(node => [node.id, node]))
-      const coordinates = node => [110 + Number(node.x) * 7, 22 + Number(node.y) * 3]
+      const coordinates = node => [100 + Number(node.x) * 6.1, 24 + Number(node.y) * 2.9]
       const path = map.edges.map(edge => {
         if (!nodes.has(edge.from) || !nodes.has(edge.to)) return ''
         const [x1,y1] = coordinates(nodes.get(edge.from))
@@ -97,15 +97,15 @@ export function slideMarkup(slide, assets, theme, editing = false, selected = []
         const from = stages.indexOf(edge.from)
         const to = stages.indexOf(edge.to)
         const stage = from >= 0 && to >= 0 ? focusStart + Math.max(from,to) + 1 : 0
-        return `<line data-focus="${stage}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`
+        return `<line pathLength="1" data-focus="${stage}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`
       }).join('')
-      content = map.nodes.length ? `<svg class="slide-map" viewBox="0 0 810 340" aria-label="研究地图">${path}${map.nodes.map(node => {
+      content = map.nodes.length ? `<svg class="slide-map" viewBox="0 0 810 340" aria-label="研究地图"><g class="map-camera">${path}${map.nodes.map(node => {
         const [x,y] = coordinates(node)
         const index = stages.indexOf(node.id)
-        return `<g data-focus="${index >= 0 ? focusStart+index+1 : 0}" transform="translate(${x},${y})"><rect x="-84" y="-20" width="168" height="40" rx="10"/><text text-anchor="middle" dy=".35em">${esc(node.title.length > 10 ? node.title.slice(0,10)+'…' : node.title)}</text></g>`
-      }).join('')}</svg>` : `<div class="media-placeholder">${content}</div>`
+        return `<g data-focus="${index >= 0 ? focusStart+index+1 : 0}" data-camera-x="${x}" data-camera-y="${y}" transform="translate(${x},${y})"><rect x="-84" y="-20" width="168" height="40" rx="10"/><text text-anchor="middle" dy=".35em">${esc(node.title.length > 10 ? node.title.slice(0,10)+'…' : node.title)}</text></g>`
+      }).join('')}</g></svg>` : `<div class="media-placeholder">${content}</div>`
     }
-    const effect = ['slide','scale'].includes(object.effect) ? object.effect : 'fade'
+    const effect = ['slide','scale','wipe'].includes(object.effect) || object.effect === 'draw' && object.kind === 'chart' ? object.effect : 'fade'
     return `<div class="slide-object object-${esc(object.kind)}${selected.includes(object.id) ? ' selected' : ''}" data-obj="${esc(object.id)}" data-step="${cue.stage}" data-effect="${effect}" style="${style}">${content}${editing && selected.includes(object.id) ? '<span class="resize-handle" aria-hidden="true"></span>' : ''}</div>`
   }).join('')}</div>`
 }
@@ -120,6 +120,7 @@ export function mountPlayer(root, playback, options = {}) {
   let audience
   let lastChange = Date.now()
   let rendered = -1
+  let previousStep = 0
   const started = Date.now()
   const times = {}
   const theme = options.themes[deck.theme]
@@ -147,6 +148,7 @@ export function mountPlayer(root, playback, options = {}) {
   function show(update = true) {
     const changedPage = rendered !== page
     if (changedPage) {
+      const direction = page >= rendered ? 1 : -1
       const previous = rendered >= 0 ? frame.querySelectorAll('.slide-object') : []
       const rects = new Map(Array.from(previous, node => [node.dataset.obj, {
         x: node.offsetLeft, y: node.offsetTop, w: node.offsetWidth, h: node.offsetHeight,
@@ -155,6 +157,10 @@ export function mountPlayer(root, playback, options = {}) {
       frame.innerHTML = slideMarkup(deck.slides[page], playback.assets, theme)
       const transition = deck.slides[page].transition
       if (!reduced && transition === 'fade') frame.firstElementChild.animate([{ opacity: .35 }, { opacity: 1 }], { duration: 220 })
+      if (!reduced && transition === 'depth') frame.firstElementChild.animate([
+        { transform: `perspective(1400px) translateX(${direction * 105}px) rotateY(${direction * 8}deg) scale(.91)`, opacity: .12 },
+        { transform: 'none', opacity: 1 },
+      ], { duration: 640, easing: 'cubic-bezier(.16,1,.3,1)' })
       if (!reduced && transition === 'morph') for (const node of frame.querySelectorAll('.slide-object')) {
         const before = rects.get(node.dataset.obj)
         if (before && node.offsetWidth && node.offsetHeight) node.animate([
@@ -173,14 +179,23 @@ export function mountPlayer(root, playback, options = {}) {
       const visible = Number(object.dataset.step) <= step
       const needsAnimation = visible && Number(object.dataset.step) === step && step > 0 && object.classList.contains('unrevealed')
       object.classList.toggle('unrevealed', !visible)
-      object.classList.toggle('cue-now', needsAnimation && !reduced)
+      object.classList.toggle('cue-now', !reduced && (needsAnimation || visible && !changedPage && step === previousStep && object.classList.contains('cue-now')))
       if (!visible) object.querySelector('video')?.pause()
     }
     for (const mark of frame.querySelectorAll('[data-focus]')) {
       const at = Number(mark.dataset.focus)
       mark.classList.toggle('map-muted', at > step)
       mark.classList.toggle('map-focused', at > 0 && at <= step)
+      mark.classList.toggle('map-current', at > 0 && at === step)
     }
+    for (const camera of frame.querySelectorAll('.map-camera')) {
+      const target = Array.from(camera.querySelectorAll('[data-camera-x].map-focused')).sort((a,b) => Number(b.dataset.focus)-Number(a.dataset.focus))[0]
+      const zoom = 1.38
+      const x = target && Math.max(810 * (1 - zoom), Math.min(0, 405 - Number(target.dataset.cameraX) * zoom))
+      const y = target && Math.max(340 * (1 - zoom), Math.min(0, 170 - Number(target.dataset.cameraY) * zoom))
+      camera.style.transform = target && !reduced ? `translate(${x}px,${y}px) scale(${zoom})` : 'none'
+    }
+    previousStep = step
     root.querySelector('.play-count').textContent = `${page + 1} / ${deck.slides.length} · ${step} / ${schedule(deck.slides[page]).count}`
     root.querySelector('.play-jump').value = String(page + 1)
     if (presenter && changedPage || presenter && !root.querySelector('.play-notes').dataset.ready) {
@@ -321,6 +336,10 @@ export const playerCss = `
 .audience-only{grid-template-rows:minmax(0,1fr)}.audience-only .play-controls{display:none}.unrevealed{visibility:hidden}
 .cue-now{animation:cue-fade var(--cue-duration) var(--cue-delay) both}.cue-now[data-effect=slide]{animation-name:cue-slide}.cue-now[data-effect=scale]{animation-name:cue-scale}
 .reduced .cue-now{animation:none}@keyframes cue-fade{from{opacity:0}to{opacity:1}}@keyframes cue-slide{from{opacity:0;transform:translateY(25px)}to{opacity:1;transform:none}}@keyframes cue-scale{from{opacity:0;transform:scale(.93)}to{opacity:1;transform:none}}
+.cue-now[data-effect=wipe]{animation-name:cue-wipe;animation-timing-function:cubic-bezier(.18,1,.3,1)}@keyframes cue-wipe{from{clip-path:inset(0 0 100% 0);transform:translateY(16px)}to{clip-path:inset(0);transform:none}}
+.cue-now[data-effect=draw]{animation-name:chart-ready}.cue-now[data-effect=draw] .chart-marks{animation:chart-wipe var(--cue-duration) var(--cue-delay) both linear}.cue-now[data-effect=draw] polyline{stroke-dasharray:1;animation:chart-draw var(--cue-duration) var(--cue-delay) both linear}
+@keyframes chart-ready{0%,100%{opacity:1}}@keyframes chart-wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}@keyframes chart-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.map-camera{transform-origin:0 0;transition:transform .68s cubic-bezier(.2,.8,.2,1)}.slide-map [data-focus]{transition:opacity .35s ease}.slide-map g.map-current rect{stroke-width:3;fill:#d2e2ff}.slide-map line.map-current{stroke-dasharray:1;animation:chart-draw .58s ease-out both}.reduced .map-camera,.reduced .slide-map [data-focus]{transition:none}.reduced .slide-map line.map-current{animation:none}
 @media(max-width:680px){.presenting{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto}.presenter{max-height:24vh}}
 .handout{display:none}
 @page rm-handout{size:10in 5.625in;margin:0}

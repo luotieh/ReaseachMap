@@ -36,9 +36,18 @@ export function demoWorkspace(): Workspace {
   deck.id = 'demo-deck'
   const map = deck.slides[3].elements[1]
   map.map = graphCard(items, relations)
+  map.focus = ['short', 'prefix', 'network', 'threshold']
+  deck.slides[1].transition = 'depth'
+  deck.slides[1].elements[1].step = 1
+  deck.slides[1].elements[1].effect = 'wipe'
+  deck.slides[1].elements[1].duration = 550
+  deck.slides[3].transition = 'depth'
   deck.slides[1].elements[1].text = '第一帧可能已经伪造。\n在固定会话误报预算下比较首次告警时间。\n优先跑通单帧与短窗基线。'
   deck.slides[1].notes = '示例汇报。说明任务、观察时限和误报分母。'
   deck.slides[4].elements.push(element('text', { text: '演示曲线 · 合成数据', size: 17, x: 84, y: 480, w: 470, h: 30 }))
+  deck.slides[4].transition = 'depth'
+  const curve = deck.slides[4].elements.find(object => object.kind === 'chart')!
+  Object.assign(curve, { step: 1, effect: 'draw', duration: 900 })
   deck.slides[5].elements[1].step = 1
   return { version: 1, projects: [{ id: project, name: '被动视觉直播早期伪造检测', description: '会话首报 · 流式评测', demo: true }],
     topics, items, relations, assets: {}, drafts: [deck], sessions: [] }
